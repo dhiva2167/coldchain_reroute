@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Keep Leaflet map controls cleanly layered under sticky UI elements */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+}
