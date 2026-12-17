@@ -1,6 +1,6 @@
 # ColdChain Guard — Disruption-Aware Cold-Chain & Fleet Re-Routing Engine
 
-A real-time cold-chain logistics platform built with **Java 21**, **Spring Boot 4.1**, **Spring Data JPA (`@Version` Optimistic Locking)**, **H2**, **OpenStreetMap OSRM Street Routing**, **Server-Sent Events (SSE)**, and a **React + TypeScript + Leaflet** operations console.
+A real-time cold-chain logistics platform built with **Java 21**, **Spring Boot 4.1**, **Spring Data JPA (`@Version` Optimistic Locking)**, **MySQL 8 (Cloud / Aiven or Local)**, **OpenStreetMap OSRM Street Routing**, **Server-Sent Events (SSE)**, and a **React + TypeScript + Leaflet** operations console.
 
 Unlike simple "ask an LLM to pick truck routes" demos, this system separates responsibilities cleanly:
 - **Message Reader (`MessageReaderService.java`):** Converts unstructured driver texts into validated JSON constraints (calls Gemini if `LLM_API_KEY` is configured, or uses a clean Java rule reader offline), guarded against prompt injection and low-confidence guesses.
@@ -21,7 +21,7 @@ flowchart LR
     AI -->|"Confidence < 0.75 / Injection / Wrong Driver"| DLQ["Dead-Letter Queue (Replayable)"]
     AI -->|"Validated Constraints"| OPT["RouteOptimizer (Java VRPTW)"]
     TEL -->|"Health != HEALTHY"| OPT
-    OPT -->|"JPA @Version Optimistic Lock"| DB[("H2 / SQL Database")]
+    OPT -->|"JPA @Version Optimistic Lock"| DB[("MySQL 8 (Aiven Cloud / Local)")]
     DB -->|"OptimisticLockingFailureException -> retry"| OPT
     DB -->|"Live SseEmitter Push"| UI
 ```
@@ -57,7 +57,7 @@ Measured via `POST /api/benchmarks/run` across **15 seeded disrupted shifts** (*
 | Layer | Technology |
 | :--- | :--- |
 | **Backend** | Java 17/21, Spring Boot 4.1.0, Spring WebMVC, Bean Validation, Spring Scheduling |
-| **Database & Locking** | Spring Data JPA, Hibernate ORM, H2 Embedded Database (`@Version` optimistic locking) |
+| **Database & Locking** | MySQL 8 (Aiven Cloud MySQL or Local), Spring Data JPA, Hibernate ORM (`@Version` optimistic locking); H2 in-memory for JUnit tests |
 | **Routing & Maps** | Pure-Java VRPTW Optimizer (`RouteOptimizer`), OpenStreetMap OSRM API, Leaflet |
 | **AI Integration** | Gemini OpenAI-compatible Chat Completions API (optional via `LLM_API_KEY`) + Java rule fallback |
 | **Live Streaming** | Server-Sent Events (`SseEmitter`) pushed automatically on every tick and re-route |
@@ -167,6 +167,9 @@ coldchain-reroute/
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
+| `DATABASE_URL` | `jdbc:mysql://localhost:3306/coldchain?...` | MySQL JDBC URL (e.g. `jdbc:mysql://<host>:<port>/defaultdb?sslMode=REQUIRED` for Aiven) |
+| `DB_USERNAME` | `root` | MySQL username (`avnadmin` on Aiven) |
+| `DB_PASSWORD` | *(empty)* | MySQL password |
 | `LLM_API_KEY` | *(empty)* | Optional Gemini or OpenAI-compatible key. Leave blank to use the built-in Java rule reader |
 | `LLM_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | OpenAI-compatible completions endpoint |
 | `LLM_MODEL` | `gemini-2.5-flash` | Model name when `LLM_API_KEY` is provided |
@@ -180,7 +183,7 @@ coldchain-reroute/
 ### Prerequisites
 - **Java 17+** (verified with Java 21)
 - **Node.js 22+** and **npm**
-- *(No external database or API key required—uses embedded H2 and offline Java fallback by default)*
+- **MySQL 8+** (local MySQL or a free cloud MySQL instance like **Aiven** / **TiDB Cloud**; unit tests run in-memory via H2)
 
 ### 1. Backend (`http://127.0.0.1:8000`)
 ```powershell
@@ -210,10 +213,14 @@ npm run build
 docker compose up --build
 ```
 
-### 4. Deploy on Render *(Free Blueprint or Docker Web Services)*
-1. Push your repo to GitHub and open **Render Dashboard → New → Blueprint**.
-2. Connect this repository — [render.yaml](render.yaml) automatically provisions:
+### 4. Deploy on Render *(Free Blueprint + Cloud MySQL)*
+1. Create a free cloud MySQL database (e.g., **Aiven for MySQL** or **TiDB Cloud Serverless**) and copy its host, port, database name, username, and password.
+2. Push your repo to GitHub and open **Render Dashboard → New → Blueprint**.
+3. Connect this repository — [render.yaml](render.yaml) provisions:
    - `coldchain-guard-api` (Docker Web Service from `backend/Dockerfile`, binding `$PORT` with `/api/health` check)
    - `coldchain-guard-ui` (Static Site from `frontend/`, wired to the API via `VITE_API_BASE`)
-3. Optionally paste `LLM_API_KEY` in the `coldchain-guard-api` Environment tab (leave empty to use the offline Java rule reader).
-4. If deploying the frontend as a separate Docker service instead of a Static Site, use `frontend/Dockerfile` and pass `VITE_API_BASE=https://<your-api>.onrender.com`.
+4. When Render prompts for environment variables on `coldchain-guard-api`, paste:
+   - `DATABASE_URL`: `jdbc:mysql://<your-host>:<port>/<your-db>?sslMode=REQUIRED`
+   - `DB_USERNAME`: your MySQL username (e.g. `avnadmin`)
+   - `DB_PASSWORD`: your MySQL password
+   - `LLM_API_KEY`: optional Gemini API key (leave blank to use the offline Java rule reader)

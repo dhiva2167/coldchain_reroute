@@ -1,4 +1,19 @@
 services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: coldchain
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - coldchain_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build:
       context: ./backend
@@ -6,14 +21,18 @@ services:
       - "8000:8000"
     environment:
       - PORT=8000
+      - DATABASE_URL=jdbc:mysql://mysql:3306/coldchain?allowPublicKeyRetrieval=true&useSSL=false
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
       - LLM_API_KEY=${LLM_API_KEY:-}
       - LLM_BASE_URL=${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
       - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
       - SENSOR_WEBHOOK_SECRET=${SENSOR_WEBHOOK_SECRET:-coldchain-local-sensor-secret}
       - OSRM_ENABLED=${OSRM_ENABLED:-true}
       - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-    volumes:
-      - coldchain_h2_data:/app/data
+    depends_on:
+      mysql:
+        condition: service_healthy
 
   frontend:
     build:
@@ -26,4 +45,4 @@ services:
       - backend
 
 volumes:
-  coldchain_h2_data:
+  coldchain_mysql_data:
