@@ -12,6 +12,13 @@ function resolveApiBase(raw: string | undefined): string {
   if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
     return cleaned;
   }
+  if (cleaned.startsWith('localhost') || cleaned.startsWith('127.0.0.1')) {
+    return `http://${cleaned}`;
+  }
+  // Render Blueprint `fromService: property: host` passes the bare service slug (without `.onrender.com`).
+  if (!cleaned.includes('.')) {
+    return `https://${cleaned}.onrender.com`;
+  }
   return `https://${cleaned}`;
 }
 
