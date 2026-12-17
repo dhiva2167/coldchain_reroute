@@ -5,19 +5,23 @@ services:
     ports:
       - "8000:8000"
     environment:
+      - PORT=8000
       - LLM_API_KEY=${LLM_API_KEY:-}
       - LLM_BASE_URL=${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
       - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
       - SENSOR_WEBHOOK_SECRET=${SENSOR_WEBHOOK_SECRET:-coldchain-local-sensor-secret}
       - OSRM_ENABLED=${OSRM_ENABLED:-true}
+      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
     volumes:
       - coldchain_h2_data:/app/data
 
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_API_BASE: http://localhost:8000
     ports:
-      - "5173:5173"
+      - "5173:80"
     depends_on:
       - backend
 

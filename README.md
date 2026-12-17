@@ -209,3 +209,11 @@ npm run build
 ```bash
 docker compose up --build
 ```
+
+### 4. Deploy on Render *(Free Blueprint or Docker Web Services)*
+1. Push your repo to GitHub and open **Render Dashboard → New → Blueprint**.
+2. Connect this repository — [render.yaml](render.yaml) automatically provisions:
+   - `coldchain-guard-api` (Docker Web Service from `backend/Dockerfile`, binding `$PORT` with `/api/health` check)
+   - `coldchain-guard-ui` (Static Site from `frontend/`, wired to the API via `VITE_API_BASE`)
+3. Optionally paste `LLM_API_KEY` in the `coldchain-guard-api` Environment tab (leave empty to use the offline Java rule reader).
+4. If deploying the frontend as a separate Docker service instead of a Static Site, use `frontend/Dockerfile` and pass `VITE_API_BASE=https://<your-api>.onrender.com`.

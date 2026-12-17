@@ -6,7 +6,16 @@ import type {
   OpsLogEntry,
 } from '../types/fleet';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '';
+function resolveApiBase(raw: string | undefined): string {
+  const cleaned = (raw || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
+    return cleaned;
+  }
+  return `https://${cleaned}`;
+}
+
+const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE);
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`, {
